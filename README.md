@@ -15,11 +15,10 @@ Add the package to your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ShapovalovIlya/ReduxCore.git", from: "2.5")
-]
+    .package(url: "https://github.com/ShapovalovIlya/ReduxCore.git", from: "2.6")
 ```
 
-> **Note:** Latest stable: `2.5`. For the latest changes, you can opt into `branch: "main"` explicitly.
+> **Note:** Latest stable: `2.6`. For the latest changes, you can opt into `branch: "main"` explicitly.
 
 Or via Xcode: **File > Add Package Dependencies...**
 
@@ -140,13 +139,12 @@ struct CounterFeature: ReducerDomain {
             case .increment:  state.count += 1
             case .decrement:  state.count -= 1
             }
-            return nil
         }
     }
 }
 ```
 
-Multiple reducers compose with the `@ReducerCombine` result builder — reducers are tried in declaration order: earlier reducers get the first chance to handle an action, and later ones act as a fallback for actions the earlier reducers return `nil` for.
+Multiple reducers compose with the `@ReducerCombine` result builder — stages run in declaration order and each one mutates the state in sequence; a reducer neither short-circuits later stages nor emits actions. Child reducers are embedded with `ChildReducer(state:extract:)`: the `extract` closure maps a parent action to the child's action (`nil` skips the child), and the parent reacts to child actions in its own stages — delegate communication goes through the composed hierarchy, not by calling the child reducer manually.
 
 ## Thread Safety
 

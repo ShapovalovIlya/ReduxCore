@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- **Breaking:** ``ReducerDomain.reduce(_ state:inout action:)`` now returns `Void` — reducers mutate state only; the `Action?` return value is removed
+- **Breaking:** the recursive ``run(_:action:)`` method (which chained `reduce` follow-up actions) is removed — follow-up actions stay in the effect layer (``ReduxEffect`` + ``Store`` middleware)
+- **Breaking:** ``Prism`` (``extract``/``embed``) is removed and ``ChildReducer`` no longer embeds child actions back into the parent — ``ChildReducer`` now takes `extract: @Sendable (Action) -> Child.Action?` directly
+- ``ChildReducer`` now builds the child via a ``@ReducerCombine`` closure passed directly to its initializer
+- ``@ReducerCombine`` result-builder composition is unchanged; a parent reacts directly to child actions
+
 ## [2.6]
 
 ### Added

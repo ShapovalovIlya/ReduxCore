@@ -2,25 +2,13 @@
 
 ## Introduction
 
-**Current status: v2.4.1.** The library already ships with permission gates, middleware, async effects, pluggable schedulers (`ReduxScheduler` / `AsyncSerialScheduler` with `flush()`), stream-based subscriptions (drivers / streamers), an `AsyncStream` observation layer, and a committed `ReducerDomain` module.
+**Current status: v2.6.** The library already ships with permission gates, middleware, effect scheduling policies (`EffectPolicy` — `merge` / `concat` / `switchToLatest`), pluggable schedulers (`ReduxScheduler` / `AsyncSerialScheduler` with `flush()`), stream-based subscriptions (drivers / streamers), an `AsyncStream` observation layer, and a committed `ReducerDomain` module. Follow-up re-dispatch and cancellation already shipped in v2.6.
 
 Remaining strategic work is concentrated in three areas:
 
-- **Effect system** — effects cannot re-dispatch actions and cannot be cancelled.
+- **Effect system** — effects re-dispatch follow-up actions and are cancellable; bounded effect concurrency is the remaining gap.
 - **ScopedStore** — finished code exists but is frozen: not public, glued to Combine + `DispatchQueue.main`.
 - **Developer experience** — no devtools (history / diff / time-travel), no memoized selectors, no state persistence.
-
----
-
-## Phase 1: Async Effects — Critical ✅
-
-Registration and concurrent execution are already done (v2.4). The remaining gaps:
-
-### Task 1.1 — Effects can return follow-up actions
-Returned actions are re-dispatched into the store through the **full pipeline** (permissions → middleware → reducer). This makes network → load-result flows expressible:
-
-### Task 1.2 — Effect cancellation with `UUID`
-### Task 1.3 — Bounded effect concurrency
 
 ---
 
@@ -51,7 +39,7 @@ Work items:
 4. Type-safe boundary: parent state/action types must not leak through the scoped handle.
 5. Tests: projection, action embedding, slice-change-only emission, parent-store lifecycle (no retain cycles — cancellables must not keep the parent alive).
 
-📝 `ChildReducer` + `Prism` (in `ReducerDomain`) are the reducer-side counterpart — scoped stores are the view-side counterpart. Ship them together in docs/examples.
+📝 `ChildReducer` (in `ReducerDomain`, with a plain `extract` closure since `Prism` was removed) is the reducer-side counterpart — scoped stores are the view-side counterpart. Ship them together in docs/examples.
 
 ---
 
@@ -121,9 +109,6 @@ Verify deinit-cleanup for every subscription kind: `StateStreamer.deinit` finish
 
 | Phase | Task | Priority |
 |-------|------|----------|
-| 1 — Async Effects | 1.1 Re-dispatch of returned actions | Critical |
-| 1 — Async Effects | 1.2 `EffectID` cancellation + lifecycle | Critical |
-| 1 — Async Effects | 1.3 Bounded effect concurrency | Medium |
 | 2 — State Isolation | 2.1 Public `ScopedStore` | High |
 | 3 — DevTools | 3.1 History + diff logging | High |
 | 3 — DevTools | 3.2 Time-travel restore | High |
@@ -132,4 +117,4 @@ Verify deinit-cleanup for every subscription kind: `StateStreamer.deinit` finish
 | 4 — Persistence | 4.1 `PersistableState` | Medium |
 | 5 — Cleanup | 5.1–5.3 Deprecation & lifecycle hardening | Low |
 
-**Execution order:** start with 1.1 + 1.2 (effect re-dispatch + cancellation) — the highest-value functional gap and a prerequisite for clean debounce/network flows. Then 2.1 (ScopedStore) which is largely written already and unblocks module-boundary adoption. Devtools (Phase 3) can proceed in parallel and should be demoed with the new effect API. Phase 5 is release-hygiene before a 3.0.
+**Execution order:** 2.1 (ScopedStore) which is largely written already and unblocks module-boundary adoption. Devtools (Phase 3) can proceed in parallel. Phase 5 is release-hygiene before a 3.0.
