@@ -40,7 +40,6 @@ struct ParentDomain: ReducerDomain {
     enum Action: Equatable, Sendable {
         case clearSaved
         case child(CounterDomain.Action)
-        
     }
     
     var body: some ReducerOf<Self> {
@@ -69,10 +68,31 @@ struct ParentDomain: ReducerDomain {
     }
 }
 
-struct ReducerTest {
-    let sut = CounterDomain()
+struct StagedDomain: ReducerDomain {
+    struct State: Equatable {
+        var log: [String] = []
+    }
     
-    @Test func emptyReducerDoesNothing() async throws {
+    enum Action: Equatable {
+        case run
+    }
+    
+    var body: some ReducerOf<Self> {
+        Reducer { state, _ in
+            state.log.append("a")
+        }
+        Reducer { state, _ in
+            state.log.append("b")
+        }
+        Reducer { state, _ in
+            state.log.append("c")
+        }
+    }
+}
+
+struct ReducerTest {
+
+    @Test func emptyReducerDoesNothing() {
         var state = CounterDomain.State()
         let sut: some ReducerOf<CounterDomain> = EmptyReducer()
         
@@ -81,7 +101,8 @@ struct ReducerTest {
         #expect(state.counter == 0)
     }
 
-    @Test func reducerMutatesState() async throws {
+    @Test func reducerMutatesState() {
+        let sut = CounterDomain()
         var state = CounterDomain.State()
         
         sut.reduce(&state, action: .increment)
@@ -94,7 +115,7 @@ struct ReducerTest {
         #expect(state.counter == 1)
     }
 
-    @Test func parentSavesChildCalculations() async throws {
+    @Test func parentSavesChildCalculations() {
         var state = ParentDomain.State()
         let sut = ParentDomain()
         
@@ -106,7 +127,7 @@ struct ReducerTest {
         #expect(state.saved == nil)
     }
     
-    @Test func parendSaveChildCalculations_1() async throws {
+    @Test func childNilExtractLeavesChildUntouchedAndCompositionContinues() {
         var state = ParentDomain.State()
         let sut = ParentDomain()
         
@@ -115,6 +136,54 @@ struct ReducerTest {
         #expect(state.saved == 1)
         
         sut.reduce(&state, action: .clearSaved)
+        #expect(state.child.counter == 1)
         #expect(state.saved == nil)
+    }
+    
+    @Test func multiStageChainAppliesInDeclarationOrder() {
+        var state = StagedDomain.State()
+        let sut = StagedDomain()
+        
+        sut.reduce(&state, action: .run)
+        #expect(state.log == ["a", "b", "c"])
+    }
+    
+    @Test func reducerTypeErasureWrapsDomain() {
+        let erased: some ReducerOf<CounterDomain> = Reducer(CounterDomain())
+        var state = CounterDomain.State()
+        
+        erased.reduce(&state, action: .increment)
+        erased.reduce(&state, action: .increment)
+        erased.reduce(&state, action: .decrement)
+        #expect(state.counter == 1)
+    }
+
+    @Test func combineCompositionRunsStagesInArgumentOrder() {
+        var state = StagedDomain.State()
+        let first = Reducer<StagedDomain.State, StagedDomain.Action> { state, _ in state.log = ["x"] }
+        let second = Reducer<StagedDomain.State, StagedDomain.Action> { state, _ in state.log.append("y") }
+
+        let combined = ReducerCombine.buildPartialBlock(accumulated: first, next: second)
+        combined.reduce(&state, action: .run)
+
+        #expect(state.log == ["x", "y"])
+    }
+
+    @Test func combineFirstIsEmptyIdentity() {
+        let wrapped = ReducerCombine.buildPartialBlock(first: CounterDomain())
+        var state = CounterDomain.State()
+
+        wrapped.reduce(&state, action: .increment)
+
+        #expect(state.counter == 1)
+    }
+
+    @Test func combineExpressionWrapsReducer() {
+        let wrapped = ReducerCombine.buildExpression(CounterDomain())
+        var state = CounterDomain.State()
+
+        wrapped.reduce(&state, action: .increment)
+
+        #expect(state.counter == 1)
     }
 }

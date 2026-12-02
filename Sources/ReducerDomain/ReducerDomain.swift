@@ -154,9 +154,4 @@ public enum ReducerCombine<State, Action> {
             next.reduce(&state, action: action)
         }
     }
-    
-    @inlinable
-    public static func buildLimitedAvailability(_ component: some Element) -> some Element {
-        component
-    }
 }
