@@ -41,22 +41,17 @@ struct ParentDomain: ReducerDomain {
         case clearSaved
         case child(CounterDomain.Action)
         
-        static var child: Prism<Self, CounterDomain.Action> {
-            Prism(
-                extract: { action in
-                    guard case let .child(childAction) = action else {
-                        return nil
-                    }
-                    return childAction
-                },
-            )
-        }
     }
     
     var body: some ReducerOf<Self> {
         ChildReducer(
             state: \.child,
-            prism: Action.child,
+            extract: { action in
+                guard case let .child(childAction) = action else {
+                    return nil
+                }
+                return childAction
+            },
             reducer: CounterDomain.init
         )
         Reducer { state, action in
