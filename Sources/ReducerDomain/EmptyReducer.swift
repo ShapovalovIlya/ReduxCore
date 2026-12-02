@@ -18,7 +18,5 @@ public struct EmptyReducer<State, Action>: ReducerDomain {
     }
     
     @inlinable
-    public func reduce(_ state: inout State, action: Action) -> Action? {
-        nil
-    }
+    public func reduce(_ state: inout State, action: Action) {}
 }

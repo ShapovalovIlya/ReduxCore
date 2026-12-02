@@ -16,7 +16,6 @@ struct CounterDomain: ReducerDomain {
     enum Action: Equatable {
         case increment
         case decrement
-        case delegate(save: Int)
     }
     
     var body: some ReducerOf<Self> {
@@ -24,16 +23,10 @@ struct CounterDomain: ReducerDomain {
             switch action {
             case .increment:
                 state.counter += 1
-                return .delegate(save: state.counter)
                 
             case .decrement:
                 state.counter -= 1
-                return .delegate(save: state.counter)
-                
-            case .delegate:
-                break
             }
-            return nil
         }
     }
 }
@@ -56,7 +49,6 @@ struct ParentDomain: ReducerDomain {
                     }
                     return childAction
                 },
-                embed: Self.child
             )
         }
     }
@@ -72,13 +64,12 @@ struct ParentDomain: ReducerDomain {
             case .clearSaved:
                 state.saved = nil
                 
-            case let .child(.delegate(toSave)):
-                state.saved = toSave
+            case .child(.increment), .child(.decrement):
+                state.saved = state.child.counter
                 
             case .child:
                 break
             }
-            return nil
         }
     }
 }
@@ -86,42 +77,37 @@ struct ParentDomain: ReducerDomain {
 struct ReducerTest {
     let sut = CounterDomain()
     
-    @Test func emptyReducerDoNothing() async throws {
+    @Test func emptyReducerDoesNothing() async throws {
         var state = CounterDomain.State()
         let sut: some ReducerOf<CounterDomain> = EmptyReducer()
         
-        let action = sut.reduce(&state, action: .increment)
+        sut.reduce(&state, action: .increment)
         
         #expect(state.counter == 0)
-        #expect(action == nil)
     }
 
-    @Test func reducerPoduceAction() async throws {
+    @Test func reducerMutatesState() async throws {
         var state = CounterDomain.State()
         
-        let actionAfterIncrement = sut.reduce(&state, action: .increment)
-        
+        sut.reduce(&state, action: .increment)
         #expect(state.counter == 1)
-        #expect(actionAfterIncrement == .delegate(save: 1))
         
-        let actionAfterDecrement = sut.reduce(&state, action: .decrement)
+        sut.reduce(&state, action: .increment)
+        #expect(state.counter == 2)
         
-        #expect(state.counter == 0)
-        #expect(actionAfterDecrement == .delegate(save: 0))
+        sut.reduce(&state, action: .decrement)
+        #expect(state.counter == 1)
     }
 
-    @Test func parendSaveChildCalculations() async throws {
+    @Test func parentSavesChildCalculations() async throws {
         var state = ParentDomain.State()
         let sut = ParentDomain()
         
-        let delegate = try #require(sut.reduce(&state, action: .child(.increment)))
+        sut.reduce(&state, action: .child(.increment))
         #expect(state.child.counter == 1)
-        #expect(delegate == .child(.delegate(save: 1)))
-        
-        #expect(sut.reduce(&state, action: delegate) == nil)
         #expect(state.saved == 1)
         
-        sut.run(&state, action: .clearSaved)
+        sut.reduce(&state, action: .clearSaved)
         #expect(state.saved == nil)
     }
     
@@ -129,11 +115,11 @@ struct ReducerTest {
         var state = ParentDomain.State()
         let sut = ParentDomain()
         
-        sut.run(&state, action: .child(.increment))
+        sut.reduce(&state, action: .child(.increment))
         #expect(state.child.counter == 1)
         #expect(state.saved == 1)
         
-        sut.run(&state, action: .clearSaved)
+        sut.reduce(&state, action: .clearSaved)
         #expect(state.saved == nil)
     }
 }

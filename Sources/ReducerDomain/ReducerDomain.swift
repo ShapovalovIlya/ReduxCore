@@ -46,8 +46,7 @@ public typealias ReducerOf<R: ReducerDomain> = ReducerDomain<R.State, R.Action>
 /// reducers using the `body` property and the `@ReducerCombine` result builder.
 ///
 /// Reducers built using `ReducerDomain` can be composed hierarchically, enabling scalable and maintainable
-/// state management in complex applications. The protocol also supports chaining actions and side effects
-/// through its recursive `run` method.
+/// state management in complex applications.
 ///
 /// - Parameters:
 ///   - State: The type representing the state to be mutated.
@@ -56,8 +55,7 @@ public typealias ReducerOf<R: ReducerDomain> = ReducerDomain<R.State, R.Action>
 ///
 /// ### Requirements
 /// - `body`: A property that composes or provides the reducer logic, using the `@ReducerCombine` result builder.
-/// - `reduce(_:action:)`: Handles an action, mutates the state, and optionally returns a follow-up action for further reduction.
-/// - `run(_:action:)`: Handles side effects or chained actions (default implementation provided).
+///   - `reduce(_:action:)`: Handles an action by mutating the state.
 ///
 /// ### Key Features
 /// - Type-safe association of state and actions
@@ -71,12 +69,11 @@ public typealias ReducerOf<R: ReducerDomain> = ReducerDomain<R.State, R.Action>
 ///     struct State { var count: Int }
 ///     enum Action { case increment, decrement }
 ///
-///     func reduce(_ state: inout State, action: Action) -> Action? {
+///     func reduce(_ state: inout State, action: Action) {
 ///         switch action {
 ///         case .increment: state.count += 1
 ///         case .decrement: state.count -= 1
 ///         }
-///         return nil
 ///     }
 /// }
 /// ```
@@ -113,19 +110,9 @@ public protocol ReducerDomain<State, Action> {
     @ReducerCombine<State, Action>
     var body: Body { get }
     
-    func reduce(_ state: inout State, action: Action) -> Action?
-    func run(_ state: inout State, action: Action)
+    func reduce(_ state: inout State, action: Action)
 }
 
-public extension ReducerDomain {
-    
-    @inlinable
-    func run(_ state: inout State, action: Action) {
-        reduce(&state, action: action).map {
-            run(&state, action: $0)
-        }
-    }
-}
 
 public extension ReducerDomain where Body == Never {
     var body: Never {
@@ -136,7 +123,7 @@ public extension ReducerDomain where Body == Never {
 public extension ReducerDomain where Body: ReducerDomain<State, Action> {
     
     @inlinable
-    func reduce(_ state: inout State, action: Action) -> Action? {
+    func reduce(_ state: inout State, action: Action) {
         body.reduce(&state, action: action)
     }
 }
@@ -162,11 +149,10 @@ public enum ReducerCombine<State, Action> {
         accumulated: some Element,
         next: some Element
     ) -> some Element {
-        Reducer(next).pullback(accumulated)
-//        Reducer { state, action in
-//            accumulated.run(&state, action: action)
-//            return next.reduce(&state, action: action)
-//        }
+        Reducer { state, action in
+            accumulated.reduce(&state, action: action)
+            next.reduce(&state, action: action)
+        }
     }
     
     @inlinable

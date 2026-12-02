@@ -14,8 +14,8 @@
 
 ### ReducerDomain Protocol
 
-- Defines composable reducers via `reduce(_ state: inout State, action: Action) -> Action?`.
-- Returns an optional follow-up action for chaining.
+- Defines composable reducers via `reduce(_ state: inout State, action: Action)` — pure `inout` state mutation, no return value.
+- Stages composed by `@ReducerCombine` run in order; child reducers are invoked by the composition. Follow-up actions belong to the effect layer (`ReduxEffect`), not reducers.
 
 ## Development Commands
 

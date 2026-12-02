@@ -11,10 +11,10 @@ nonisolated
 public struct Reducer<State, Action>: ReducerDomain {
     
     @usableFromInline
-    let reducer: (inout State, Action) -> Action?
+    let reducer: (inout State, Action) -> Void
     
     @inlinable
-    public init(_ reduce: @escaping (inout State, Action) -> Action?) {
+    public init(_ reduce: @escaping (inout State, Action) -> Void) {
         self.reducer = reduce
     }
     
@@ -24,30 +24,18 @@ public struct Reducer<State, Action>: ReducerDomain {
     }
     
     @inlinable
-    public func reduce(_ state: inout State, action: Action) -> Action? {
+    public func reduce(_ state: inout State, action: Action) {
         reducer(&state, action)
-    }
-    
-    @inlinable
-    public func pullback(_ child: some ReducerDomain<State, Action>) -> Reducer<State, Action> {
-        Reducer<State, Action> { state, action in
-            child.reduce(&state, action: action) ?? reduce(&state, action: action)
-        }
     }
 }
 
 //@dynamicMemberLookup
 public struct Prism<Root, Value>: Sendable {
     public let extract: @Sendable (Root) -> Value?
-    public let embed: @Sendable (Value) -> Root
     
     @inlinable
-    public init(
-        extract: @escaping @Sendable (Root) -> Value?,
-        embed: @escaping @Sendable (Value) -> Root
-    ) {
+    public init(extract: @escaping @Sendable (Root) -> Value?) {
         self.extract = extract
-        self.embed = embed
     }
     
 //    subscript<T>(dynamicMember keyPath: KeyPath<Value, T>) -> Prism<Root, T> {
@@ -83,10 +71,8 @@ public struct ChildReducer<State, Action, Child: ReducerDomain>: ReducerDomain {
     }
     
     @inlinable
-    public func reduce(_ state: inout State, action: Action) -> Action? {
-        prism.extract(action).flatMap {
-            reducer.reduce(&state[keyPath: statePath], action: $0)
-        }
-        .map(prism.embed)
+    public func reduce(_ state: inout State, action: Action) {
+        guard let childAction = prism.extract(action) else { return }
+        reducer.reduce(&state[keyPath: statePath], action: childAction)
     }
 }
